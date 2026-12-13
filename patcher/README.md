@@ -1,6 +1,6 @@
 # Windows 패처
 
-배포 페이지의 `Bokan-KR-Patcher-V1.0.exe`를 실행하면 Python 설치 없이 사용할 수 있습니다. 패치와 원본 트랙 해시 목록은 EXE 안에 포함되어 있습니다.
+배포 페이지의 `Bokan-KR-Patcher-V1.01.exe`를 실행하면 Python 설치 없이 사용할 수 있습니다. 패치와 원본 트랙 해시 목록은 EXE 안에 포함되어 있습니다.
 
 소스로 실행하려면 Python 3.10 이상과 Tkinter가 필요합니다. 아래 명령은 이 저장소의 루트에서 실행합니다.
 
@@ -8,7 +8,7 @@
 python patcher/bokan_patcher.py
 ```
 
-명령행 적용:
+일본판과 기존 한글판 V1.0을 자동으로 구분합니다. 입력한 CUE를 기준으로 분할 BIN 40개의 해시를 확인하고 검증된 트랙 배치로 출력 CUE를 만듭니다.
 
 ```powershell
 python patcher/bokan_patcher.py --cue "D:\ROM\original.cue" --output "D:\ROM\Bokan-KR"
@@ -18,12 +18,12 @@ python patcher/bokan_patcher.py --cue "D:\ROM\original.cue" --output "D:\ROM\Bok
 
 `--verify-only`는 파일을 만들지 않고 원본·패치·결과를 검증합니다. `--report result.json`은 UTF-8 JSON 결과를 저장합니다. EXE도 같은 명령행 인수를 지원합니다.
 
-EXE 빌드에는 PyInstaller가 필요합니다. PowerShell에서 저장소 루트 기준으로:
+EXE 빌드에는 PyInstaller가 필요합니다. 저장소 루트에서 다음 PowerShell 명령을 실행하세요.
 
 ```powershell
 python -m pip install pyinstaller
 $patchRoot = (Resolve-Path patch).Path
-python -m PyInstaller --noconfirm --onefile --windowed --name Bokan-KR-Patcher-V1.0 --add-data "$patchRoot\Bokan-KR-V1.0.bps;." --add-data "$patchRoot\manifest.json;." patcher/bokan_patcher.py
+python -m PyInstaller --noconfirm --onefile --windowed --name Bokan-KR-Patcher-V1.01 --add-data "$patchRoot\Bokan-KR-V1.01.bps;." --add-data "$patchRoot\Bokan-KR-V1.0-to-V1.01.bps;." --add-data "$patchRoot\manifest.json;." patcher/bokan_patcher.py
 ```
 
 직접 빌드한 EXE는 빌드 환경에 따라 배포 EXE와 해시가 달라질 수 있습니다. 게임 결과의 해시는 동일해야 합니다.

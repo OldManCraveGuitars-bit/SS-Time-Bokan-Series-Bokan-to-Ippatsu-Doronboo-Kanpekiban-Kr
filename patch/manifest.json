@@ -1,8 +1,8 @@
 {
-  "version": "1.0",
+  "version": "1.01",
   "source_sha256": "7c4dd865994bb9d70d83b038c61ce0d582e3ac4aa7914a98b6ec5f874a96636c",
-  "target_sha256": "1ddc6d1ad98af2875bad8434dfd4356ac3fb16feed6fc717dccf92003c1fc5f4",
-  "patch_sha256": "3552d1fd670bb4fba872f83c0d0e4fe1ccc807291e82d127b7552e5a656dea59",
+  "target_sha256": "ef80903b1077f373ba9d87f11fc467b5781ed87df84528d73e719cad01873b58",
+  "patch_sha256": "8aac4e3237010193c587cdb15e40c2c3a7be9543ac229711c24c8ddc0ac9df10",
   "tracks": [
     {
       "track": 1,
@@ -204,5 +204,7 @@
       "bytes": 1526448,
       "sha256": "573fbc057180d2762315b15c93e12c296dd6d6e54a029bf448ff62dcf0b9ac57"
     }
-  ]
+  ],
+  "upgrade_source_sha256": "1ddc6d1ad98af2875bad8434dfd4356ac3fb16feed6fc717dccf92003c1fc5f4",
+  "upgrade_patch_sha256": "b727289bf8736f52569fc09a3770a92ebf4a34314caf7a32816d92e31cfdbfa8"
 }

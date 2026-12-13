@@ -1,4 +1,4 @@
-"""Windows GUI / CLI patcher for the Bokan unofficial Korean translation V1.0.
+"""Windows GUI / CLI patcher for the Bokan unofficial Korean translation V1.01.
 
 Uses the public BPS specification (byuu, public domain). Python standard library only.
 The packaged executable embeds the exact patch and expected disc hashes.
@@ -130,7 +130,7 @@ def read_cue(path: Path) -> tuple[list[str], list[dict]]:
             entries[-1]["tracks"].append((int(m[1]), m[2].upper()))
     expected = [[(1, "MODE1/2352")]] + [[(i, "AUDIO")] for i in range(2, 41)]
     if [entry["tracks"] for entry in entries] != expected:
-        raise PatchError("40개 트랙으로 분할된 일본판 BIN/CUE가 필요합니다. CHD나 단일 BIN은 지원하지 않습니다.")
+        raise PatchError("일본판 또는 한글판 V1.0의 40트랙 분할 BIN/CUE가 필요합니다. CHD나 단일 BIN은 지원하지 않습니다.")
     if len({entry["path"] for entry in entries}) != 40:
         raise PatchError("트랙 파일 경로가 중복되어 있습니다.")
     return lines, entries
@@ -139,20 +139,25 @@ def read_cue(path: Path) -> tuple[list[str], list[dict]]:
 def patch_disc(cue: Path, output: Path | None, progress=lambda message: None,
                verify_only: bool = False) -> dict:
     manifest = json.loads((resources() / "manifest.json").read_text("utf-8"))
-    patch_path = resources() / "Bokan-KR-V1.0.bps"
-    if sha256_file(patch_path) != manifest["patch_sha256"]:
-        raise PatchError("패치 파일의 SHA-256이 일치하지 않습니다. 배포 파일을 다시 받아 주세요.")
     cue = cue.expanduser().resolve()
     lines, entries = read_cue(cue)
+    upgrade = False
     for index, (entry, expected) in enumerate(zip(entries, manifest["tracks"]), 1):
         path = entry["path"]
         progress(f"원본 검증 중: 트랙 {index:02d}/40")
         if not path.is_file():
             raise PatchError(f"트랙 {index:02d} 파일이 없습니다: {path.name}")
-        if path.stat().st_size != expected["bytes"] or sha256_file(path) != expected["sha256"]:
+        digest = sha256_file(path) if path.stat().st_size == expected["bytes"] else None
+        if index == 1 and digest == manifest["upgrade_source_sha256"]:
+            upgrade = True
+            continue
+        if digest != expected["sha256"]:
             extra = "" if index == 1 else " 오디오가 누락되거나 다른 덤프일 수 있습니다."
             raise PatchError(f"트랙 {index:02d}의 SHA-256이 지원 원본과 다릅니다.{extra}")
     progress("한글 패치와 결과 해시 검증 중")
+    patch_path = resources() / ("Bokan-KR-V1.0-to-V1.01.bps" if upgrade else "Bokan-KR-V1.01.bps")
+    if sha256_file(patch_path) != manifest["upgrade_patch_sha256" if upgrade else "patch_sha256"]:
+        raise PatchError("패치 파일의 SHA-256이 일치하지 않습니다. 배포 파일을 다시 받아 주세요.")
     source = entries[0]["path"].read_bytes()
     target = apply_bps(source, patch_path.read_bytes())
     del source
@@ -181,10 +186,17 @@ def patch_disc(cue: Path, output: Path | None, progress=lambda message: None,
                 raise PatchError(f"트랙 {index:02d} 복사 후 검증에 실패했습니다.")
         if sha256_file(temp / target_names[0]) != target_sha:
             raise PatchError("저장된 한글판 Track 01 검증에 실패했습니다.")
-        for entry, filename in zip(entries, target_names):
-            lines[entry["line"]] = f'FILE "{filename}" BINARY'
+        # The 39 verified split audio files include two-second pregaps.
+        # Regenerate the verified disc layout even for a hand-edited input CUE.
+        lines = []
+        for i, filename in enumerate(target_names, 1):
+            lines.append(f'FILE "{filename}" BINARY')
+            if i == 1:
+                lines.extend(["  TRACK 01 MODE1/2352", "    INDEX 01 00:00:00"])
+            else:
+                lines.extend([f"  TRACK {i:02d} AUDIO", "    INDEX 00 00:00:00", "    INDEX 01 00:02:00"])
         (temp / "Bokan-KR.cue").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        report = {"passed": True, "version": "1.0", "verified_tracks": 40,
+        report = {"passed": True, "version": "1.01", "upgrade_from_v10": upgrade, "verified_tracks": 40,
                   "output_cue": str(output / "Bokan-KR.cue"), "target_sha256": target_sha,
                   "source_tracks_modified": False, "audio_tracks_copied_unchanged": 39}
         (temp / "patch-result.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", "utf-8")
@@ -202,29 +214,29 @@ def gui() -> None:
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
     root = tk.Tk()
-    root.title("보칸 한글화 V1.0 패처")
+    root.title("보칸 한글화 V1.01 패처")
     root.geometry("720x410")
     root.minsize(660, 400)
     root.option_add("*Font", "{Malgun Gothic} 10")
     root.configure(background="#f4f5f7")
     panel = ttk.Frame(root, padding=24)
     panel.pack(fill="both", expand=True)
-    ttk.Label(panel, text="타임 보칸 · 비공식 한글화 V1.0", font=("Malgun Gothic", 17, "bold")).pack(anchor="w")
-    ttk.Label(panel, text="40트랙으로 분할된 일본판 BIN/CUE를 선택하세요.\n원본을 보존하고, 음악 트랙을 포함한 한글판을 새 폴더에 만듭니다.").pack(anchor="w", pady=(8, 18))
+    ttk.Label(panel, text="타임 보칸 · 비공식 한글화 V1.01", font=("Malgun Gothic", 17, "bold")).pack(anchor="w")
+    ttk.Label(panel, text="일본판 또는 한글판 V1.0의 40트랙 분할 BIN/CUE를 선택하세요.\n기존 파일을 보존하고 음악 트랙을 포함한 V1.01을 새 폴더에 만듭니다.").pack(anchor="w", pady=(8, 18))
     cue_value, output_value = tk.StringVar(), tk.StringVar()
     controls = []
 
     def choose_cue():
-        value = filedialog.askopenfilename(title="원본 일본판 CUE 선택", filetypes=[("CUE 파일", "*.cue"), ("모든 파일", "*.*")])
+        value = filedialog.askopenfilename(title="일본판 또는 한글판 V1.0 CUE 선택", filetypes=[("CUE 파일", "*.cue"), ("모든 파일", "*.*")])
         if value:
             cue_value.set(value)
             if not output_value.get():
-                output_value.set(str(Path(value).parent / "Bokan-KR"))
+                output_value.set(str(Path(value).parent / "Bokan-KR-V1.01"))
 
     def choose_output():
         value = filedialog.askdirectory(title="한글판을 저장할 상위 폴더 선택")
         if value:
-            output_value.set(str(Path(value) / "Bokan-KR"))
+            output_value.set(str(Path(value) / "Bokan-KR-V1.01"))
 
     for label, variable, command in [("원본 CUE", cue_value, choose_cue), ("새 출력 폴더", output_value, choose_output)]:
         ttk.Label(panel, text=label).pack(anchor="w")
@@ -298,7 +310,7 @@ def gui() -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Bokan Korean V1.0 patcher")
+    parser = argparse.ArgumentParser(description="Bokan Korean V1.01 patcher")
     parser.add_argument("--cue", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--verify-only", action="store_true")
